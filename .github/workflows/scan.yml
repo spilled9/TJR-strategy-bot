@@ -1,0 +1,37 @@
+name: TJR Signal Scan
+
+on:
+  schedule:
+    # Every 5 minutes, 11:00-15:00 UTC. This window is deliberately a bit
+    # wider than the NY AM kill zone (07:00-10:00 ET) to safely cover both
+    # EST and EDT without editing this file twice a year -- the strategy
+    # code itself checks the real kill zone using America/New_York time
+    # and simply returns no signal outside it.
+    - cron: "*/5 11-15 * * 1-5"   # weekdays only
+  workflow_dispatch: {}            # lets you trigger a manual test run
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -r requirements.txt
+
+      # Persist sent_signals.json between runs so you don't get repeat
+      # alerts for the same setup every 5 minutes within a session.
+      - uses: actions/cache@v4
+        with:
+          path: sent_signals.json
+          key: tjr-sent-signals-${{ github.run_id }}
+          restore-keys: tjr-sent-signals-
+
+      - run: python main.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
