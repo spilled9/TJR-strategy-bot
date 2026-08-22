@@ -237,6 +237,20 @@ def build_signal(direction, sweep_time, sweep_price, bos_time, fvg, entry_type, 
     }
 
 
+def _passes_sanity_check(entry_price, entry_df):
+    """Reject a signal if its entry price is wildly far from the most
+    recent actual close -- a strong sign the underlying data had a bad or
+    stale tick rather than a genuine price level. This is a data-integrity
+    guard, not a strategy rule."""
+    if entry_df.empty:
+        return True
+    recent_close = float(entry_df["close"].iloc[-1])
+    if recent_close <= 0:
+        return True
+    deviation_pct = abs(entry_price - recent_close) / recent_close * 100
+    return deviation_pct <= config.MAX_PRICE_DEVIATION_PCT
+
+
 def generate_signals(confirm_df, entry_df, now_utc=None):
     if now_utc is None:
         now_utc = confirm_df.index.max()
@@ -299,6 +313,12 @@ def generate_signals(confirm_df, entry_df, now_utc=None):
 
         signal = build_signal(direction, sweep_time, sweep_price, bos_time, fvg, entry_type, target_pools, label)
         if signal:
+            if not _passes_sanity_check(signal["entry"], entry_df):
+                recent_close = float(entry_df["close"].iloc[-1])
+                print(f"Discarded signal ({label}): entry {signal['entry']} deviates "
+                      f"{abs(signal['entry']-recent_close)/recent_close*100:.1f}% from recent "
+                      f"price {recent_close:.2f} -- likely a bad data tick, not a real signal.")
+                continue
             signal["source"] = label
             signal["level"] = round(level, 2)
             signals.append(signal)
