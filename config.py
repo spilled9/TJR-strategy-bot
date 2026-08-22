@@ -60,6 +60,11 @@ MAX_ACCEPTABLE_RR = 8.0        # skip a liquidity-pool target if it implies
 FALLBACK_RR = 3.0              # used only when no liquidity pool sits in
                               # the trade direction at a sane distance
 
+MAX_PRICE_DEVIATION_PCT = 2.0  # reject a signal if its entry is this far
+                              # (as a %) from the most recent actual close
+                              # -- catches bad/stale data ticks before an
+                              # alert goes out based on a phantom price
+
 # ---------------------------------------------------------------------------
 # Alerting — set these as environment variables / GitHub Actions secrets.
 # Leave a channel's variables unset to skip that channel.
@@ -70,3 +75,13 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
 
 STATE_FILE = os.environ.get("STATE_FILE", "sent_signals.json")
+
+# ---------------------------------------------------------------------------
+# Position sizing (shown in alerts, not used to place any trade)
+# ---------------------------------------------------------------------------
+ACCOUNT_BALANCE = float(os.environ.get("ACCOUNT_BALANCE", "200"))  # USD
+RISK_PERCENT_PER_TRADE = float(os.environ.get("RISK_PERCENT_PER_TRADE", "1.0"))  # % of account
+OZ_PER_LOT = 100        # standard XAUUSD contract size on most MT4/5 brokers --
+                         # VERIFY against your own broker's contract specs, this
+                         # varies by broker
+MIN_LOT = 0.01           # typical broker minimum (a "micro lot")
